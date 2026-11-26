@@ -1,0 +1,65 @@
+amcl:
+  ros__parameters:
+    use_sim_time: true
+    scan_topic: /lidar/out
+    base_frame_id: base_footprint
+    odom_frame_id: odom
+    min_particles: 500
+    max_particles: 2000
+    update_min_d: 0.2
+    update_min_a: 0.2
+    resample_interval: 1
+    transform_tolerance: 1.0
+
+map_server:
+  ros__parameters:
+    use_sim_time: true
+    yaml_filename: /home/sude/my_robot_ws/src/my_robot_description/maps/my_map.yaml
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: true
+
+planner_server:
+  ros__parameters:
+    use_sim_time: true
+
+controller_server:
+  ros__parameters:
+    use_sim_time: true
+    controller_plugins: ["FollowPath"]
+
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+      debug_trajectory_details: false
+
+      min_vel_x: 0.0
+      max_vel_x: 0.5
+      acc_lim_x: 2.5
+      acc_lim_theta: 3.2
+      decel_lim_x: -2.5
+      decel_lim_theta: -3.2
+
+      vx_samples: 20
+      vy_samples: 0
+      vtheta_samples: 40
+
+      critics: ["ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+
+      ObstacleFootprint.scale: 0.01
+      GoalAlign.scale: 24.0
+      PathAlign.scale: 32.0
+      PathDist.scale: 32.0
+      GoalDist.scale: 24.0
+
+behavior_server:
+  ros__parameters:
+    use_sim_time: true
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: true
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: true

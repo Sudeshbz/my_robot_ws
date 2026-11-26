@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Robot Kontrol Paneli</title>
+    <script src="roslib.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f8;
+            margin: 0;
+            padding: 0;
+            position: relative;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            padding: 30px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        h2, h3 {
+            color: #333;
+        }
+
+        .login, .register, .dashboard {
+            display: none;
+        }
+
+        .active {
+            display: block;
+        }
+
+        input {
+            margin: 10px 0;
+            padding: 12px;
+            width: 100%;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 1em;
+        }
+
+        button {
+            padding: 10px 16px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s ease;
+            margin: 5px;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        #batteryStatus {
+            font-size: 1em;
+            font-weight: bold;
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            background-color: #fff;
+            padding: 8px 12px;
+            border-radius: 8px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+
+        #dashboard-layout {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 60px;
+            gap: 30px;
+        }
+
+        #leftPanel, #rightPanel {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #cameraView img {
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            max-width: 640px;
+            max-height: 480px;
+        }
+
+        #controls button {
+            min-width: 100px;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Giriş -->
+        <div id="login" class="login active">
+            <h2>Giriş Yap</h2>
+            <input type="text" id="username" placeholder="Kullanıcı Adı">
+            <input type="password" id="password" placeholder="Şifre">
+            <button onclick="login()">Giriş Yap</button>
+            <button onclick="showRegister()">Kayıt Ol</button>
+        </div>
+
+        <!-- Kayıt -->
+        <div id="register" class="register">
+            <h2>Kayıt Ol</h2>
+            <input type="text" id="regUsername" placeholder="Kullanıcı Adı">
+            <input type="password" id="regPassword" placeholder="Şifre">
+            <button onclick="register()">Kayıt Ol</button>
+            <button onclick="showLogin()">Giriş Yap</button>
+        </div>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="dashboard">
+            <h2>Robot Kontrol Paneli</h2>
+            <p id="batteryStatus">Batarya durumu yükleniyor...</p>
+
+            <div id="dashboard-layout">
+                <!-- Sol Panel: Hedef -->
+                <div id="leftPanel">
+                    <h3>Hedefe Git</h3>
+                    <button onclick="goToTable1()">📍 Masa 1'e Git</button>
+                </div>
+
+                <!-- Orta: Kamera -->
+                <div id="cameraView">
+                    <h3>Kamera Görüntüsü</h3>
+                    <img src="http://localhost:8080/stream?topic=/camera/image_raw" width="640" height="480">
+                </div>
+
+                <!-- Sağ Panel: Kontroller -->
+                <div id="rightPanel">
+                    <h3>Robot Hareket Kontrolleri</h3>
+                    <div><button onclick="sendCommand(1, 0)">⬆️ İleri</button></div>
+                    <div style="display: flex; justify-content: center;">
+                        <button onclick="sendCommand(0, 1)">⬅️ Sol</button>
+                        <button onclick="sendCommand(0, 0)">⏹️ Dur</button>
+                        <button onclick="sendCommand(0, -1)">➡️ Sağ</button>
+                    </div>
+                    <div><button onclick="sendCommand(-1, 0)">⬇️ Geri</button></div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 20px;">
+                <button onclick="logout()">Çıkış Yap</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ros;
+        let cmdVelPublisher;
+
+        function showLogin() {
+            document.getElementById('login').classList.add('active');
+            document.getElementById('register').classList.remove('active');
+            document.getElementById('dashboard').classList.remove('active');
+        }
+
+        function showRegister() {
+            document.getElementById('register').classList.add('active');
+            document.getElementById('login').classList.remove('active');
+            document.getElementById('dashboard').classList.remove('active');
+        }
+
+        function showDashboard() {
+            document.getElementById('dashboard').classList.add('active');
+            document.getElementById('login').classList.remove('active');
+            document.getElementById('register').classList.remove('active');
+        }
+
+        function register() {
+            const username = document.getElementById('regUsername').value;
+            const password = document.getElementById('regPassword').value;
+            if (username && password) {
+                localStorage.setItem(username, password);
+                alert('Kayıt başarılı!');
+                showLogin();
+            } else {
+                alert('Lütfen tüm alanları doldurun.');
+            }
+        }
+
+        function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            if (localStorage.getItem(username) === password) {
+                showDashboard();
+                connectROS();
+            } else {
+                alert('Kullanıcı adı veya şifre yanlış.');
+            }
+        }
+
+        function logout() {
+            showLogin();
+            if (ros) ros.close();
+        }
+
+        function connectROS() {
+            ros = new ROSLIB.Ros({
+                url: 'ws://localhost:9090'
+            });
+
+            ros.on('connection', () => {
+                console.log('ROS bağlantısı kuruldu.');
+                subscribeToBattery();
+                setupPublisher();
+            });
+
+            ros.on('error', (error) => {
+                console.error('ROS bağlantı hatası:', error);
+                document.getElementById('batteryStatus').textContent = 'ROS bağlantı hatası!';
+            });
+
+            ros.on('close', () => {
+                console.log('ROS bağlantısı kapandı.');
+                document.getElementById('batteryStatus').textContent = 'ROS bağlantısı kapandı!';
+            });
+        }
+
+        function setupPublisher() {
+            cmdVelPublisher = new ROSLIB.Topic({
+                ros: ros,
+                name: '/diff_drive_controller/cmd_vel_unstamped',
+                messageType: 'geometry_msgs/Twist'
+            });
+        }
+
+        function sendCommand(linear, angular) {
+            const twist = new ROSLIB.Message({
+                linear: { x: linear * 0.4, y: 0.0, z: 0.0 },
+                angular: { x: 0.0, y: 0.0, z: angular * 0.4 }
+            });
+            if (cmdVelPublisher) {
+                cmdVelPublisher.publish(twist);
+            }
+        }
+
+        function subscribeToBattery() {
+            const batteryTopic = new ROSLIB.Topic({
+                ros: ros,
+                name: '/battery/status',
+                messageType: 'sensor_msgs/BatteryState'
+            });
+
+            batteryTopic.subscribe((message) => {
+                const batteryStatus = document.getElementById('batteryStatus');
+                batteryStatus.textContent = `🔋 Batarya: ${(message.percentage * 100).toFixed(2)}%`;
+                batteryStatus.style.color = message.percentage < 0.2 ? 'red' : 'black';
+            });
+        }
+
+        function goToTable1() {
+            const goalClient = new ROSLIB.ActionClient({
+                ros: ros,
+                serverName: '/navigate_to_pose',
+                actionName: 'nav2_msgs/action/NavigateToPose'
+            });
+
+            const goal = new ROSLIB.Goal({
+                actionClient: goalClient,
+                goalMessage: {
+                    pose: {
+                        header: {
+                            frame_id: 'map',
+                            stamp: { sec: 0, nanosec: 0 }
+                        },
+                        pose: {
+                            position: {
+                                x: 0.5427457690238953,
+                                y: -1.1180704832077026,
+                                z: 0.0
+                            },
+                            orientation: {
+                                x: 0.0,
+                                y: 0.0,
+                                z: 0.9999999945389941,
+                                w: 0.00010450842979381685
+                            }
+                        }
+                    },
+                    behavior_tree: ""
+                }
+            });
+
+            goal.send();
+            console.log("Masa 1'e git hedefi gönderildi.");
+        }
+    </script>
+</body>
+</html>
